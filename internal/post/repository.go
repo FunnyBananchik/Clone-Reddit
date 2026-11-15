@@ -158,3 +158,51 @@ func (list *Repository) GetComment(idPost, idComment string) Comment {
 	}
 	return Comment{}
 }
+
+func (list *Repository) UpdateVotes(idPost, idUser string, ind int) (Post, error) {
+	list.mu.Lock()
+	defer list.mu.Unlock()
+	voteIndex := -1
+	for i, p := range list.posts {
+		if p.Id == idPost {
+			for j, v := range p.Votes {
+				if v.User == idUser {
+					voteIndex = j
+					break
+				}
+			}
+			if ind != 0 {
+				if voteIndex != -1 {
+					list.posts[i].Votes[voteIndex].Vote = ind
+				} else {
+					list.posts[i].Votes = append(list.posts[i].Votes, Vote{User: idUser, Vote: ind})
+				}
+			} else {
+				if voteIndex != -1 {
+					list.posts[i].Votes = append(list.posts[i].Votes[:voteIndex], list.posts[i].Votes[voteIndex+1:]...)
+				}
+			}
+			s, per := UpdateScoreAndUpvotePercentage(list.posts[i].Votes)
+			list.posts[i].Score = s
+			list.posts[i].UpvotePercentage = per
+			return list.posts[i], nil
+		}
+	}
+	return Post{}, ErrorNoPost
+}
+
+func UpdateScoreAndUpvotePercentage(votes []Vote) (int, int) {
+	countPositive := 0
+	newScore := 0
+	newPercentage := 0
+	for _, val := range votes {
+		if val.Vote == 1 {
+			countPositive++
+		}
+		newScore += val.Vote
+	}
+	if len(votes) > 0 {
+		newPercentage = 100 * countPositive / len(votes)
+	}
+	return newScore, newPercentage
+}

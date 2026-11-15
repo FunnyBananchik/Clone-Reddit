@@ -27,6 +27,7 @@ type PostsInterface interface {
 	DeleteComment(string, string) (post.Post, error)
 	GetPost(string) post.Post
 	GetComment(string, string) post.Comment
+	UpdateVotes(string, string, int) (post.Post, error)
 }
 
 type UsersInterface interface {
@@ -263,6 +264,44 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newPost, err := h.posts.DeleteComment(idComment, idPost)
+	if err != nil {
+		errorJSON(w, 400, "bad request")
+		return
+	}
+	writeJSON(w, 200, newPost)
+}
+
+func (h *PostHandler) Upvote(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
+	h.UpdateVotes(w, r, 1)
+}
+
+func (h *PostHandler) Unvote(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
+	h.UpdateVotes(w, r, 0)
+}
+
+func (h *PostHandler) Downvote(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
+	h.UpdateVotes(w, r, -1)
+}
+
+func (h *PostHandler) UpdateVotes(w http.ResponseWriter, r *http.Request, mode int) {
+	idPost := r.PathValue("postID")
+	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
+		errorValidation(w, 422, "postID", "bad postID")
+		return
+	}
+	u, ok := r.Context().Value(UserContextKey).(user.User)
+	if !ok {
+		errorJSON(w, 401, "user unauthorized")
+		return
+	}
+	newPost, err := h.posts.UpdateVotes(idPost, u.Id, mode)
+	if errors.Is(err, post.ErrorNoPost) {
+		errorJSON(w, 404, post.ErrorNoPost.Error())
+		return
+	}
 	if err != nil {
 		errorJSON(w, 400, "bad request")
 		return

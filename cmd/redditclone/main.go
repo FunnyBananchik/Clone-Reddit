@@ -43,6 +43,12 @@ func main() {
 	app.Handle("POST /api/post/{postID}", auth.AuthMiddlewear(createComment))
 	deleteComment := http.HandlerFunc(hand.DeleteComment)
 	app.Handle("DELETE /api/post/{postID}/{commentID}", auth.AuthMiddlewear(deleteComment))
+	upvote := http.HandlerFunc(hand.Upvote)
+	unvote := http.HandlerFunc(hand.Unvote)
+	downvote := http.HandlerFunc(hand.Downvote)
+	app.Handle("GET /api/post/{postID}/upvote", auth.AuthMiddlewear(upvote))
+	app.Handle("GET /api/post/{postID}/unvote", auth.AuthMiddlewear(unvote))
+	app.Handle("GET /api/post/{postID}/downvote", auth.AuthMiddlewear(downvote))
 	app.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "./static/html/index.html")
 	})
