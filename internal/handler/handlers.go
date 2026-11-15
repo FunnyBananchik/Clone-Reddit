@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +23,10 @@ type PostsInterface interface {
 	GetPostCategory(string) []post.Post
 	CreatePost(post.Post) post.Post
 	GetPostsByUser(string) []post.Post
+	CreateComment(post.Comment, string) (post.Post, error)
+	DeleteComment(string, string) (post.Post, error)
+	GetPost(string) post.Post
+	GetComment(string, string) post.Comment
 }
 
 type UsersInterface interface {
@@ -43,6 +48,10 @@ type PostRequest struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
 	URL      string `json:"url,omitempty"`
+}
+
+type CommentRequest struct {
+	Comment string `json:"comment"`
 }
 
 func (h *PostHandler) GetPosts(w http.ResponseWriter, r *http.Request) {
@@ -158,9 +167,10 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) GetPostsByUser(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	username := r.PathValue("username")
 	if validUsername, _ := regexp.MatchString(`^[A-Za-z0-9_-]{1,32}$`, username); !validUsername {
-		errorValidation(w, 400, "username", "bad username")
+		errorValidation(w, 422, "username", "bad username")
 		return
 	}
 	if !h.users.CheckExists(username) {
@@ -174,6 +184,90 @@ func (h *PostHandler) GetPostsByUser(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, 200, posts)
+}
+
+func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
+	idPost := r.PathValue("postID")
+	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
+		errorValidation(w, 422, "postID", "bad postID")
+		return
+	}
+	u, ok := r.Context().Value(UserContextKey).(user.User)
+	if !ok {
+		errorJSON(w, 401, "user unauthorized")
+		return
+	}
+	var reqComment *CommentRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err := decoder.Decode(&reqComment); err != nil || reqComment == nil {
+		errorJSON(w, 400, "cannot decode payload")
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		errorJSON(w, 400, "cannot decode payload")
+		return
+	}
+	if reqComment.Comment == "" || utf8.RuneCountInString(reqComment.Comment) > 2000 {
+		errorValidation(w, 422, "comment", "bad comment")
+		return
+	}
+	newComment := &post.Comment{
+		Id:      utils.GenerateID(),
+		Author:  post.User{Id: u.Id, Name: u.Username},
+		Body:    reqComment.Comment,
+		Created: time.Now(),
+	}
+	newPost, err := h.posts.CreateComment(*newComment, idPost)
+	if errors.Is(err, post.ErrorNoPost) {
+		errorJSON(w, 404, post.ErrorNoPost.Error())
+		return
+	}
+	if err != nil {
+		errorJSON(w, 400, "bad request")
+		return
+	}
+	writeJSON(w, 201, newPost)
+}
+
+func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
+	idPost := r.PathValue("postID")
+	idComment := r.PathValue("commentID")
+	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
+		errorValidation(w, 422, "postID", "bad postID")
+		return
+	}
+	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idComment, "commentID", 1, 32); err != nil {
+		errorValidation(w, 422, "commentID", "bad commentID")
+		return
+	}
+	u, ok := r.Context().Value(UserContextKey).(user.User)
+	if !ok {
+		errorJSON(w, 401, "user unauthorized")
+		return
+	}
+	targetUser := post.User{Id: u.Id, Name: u.Username, Admin: u.Admin}
+	targetPost := h.posts.GetPost(idPost)
+	if targetPost.Id == "" {
+		errorJSON(w, 404, post.ErrorNoPost.Error())
+		return
+	}
+	targetComment := h.posts.GetComment(idPost, idComment)
+	if targetComment.Id == "" {
+		errorJSON(w, 404, post.ErrorNoComment.Error())
+		return
+	}
+	if !PermissionsOnDeleteComment(targetPost, targetComment, targetUser) {
+		errorJSON(w, 401, "no permission")
+		return
+	}
+	newPost, err := h.posts.DeleteComment(idComment, idPost)
+	if err != nil {
+		errorJSON(w, 400, "bad request")
+		return
+	}
+	writeJSON(w, 200, newPost)
 }
 
 func CheckValid(pattern, param, nameParam string, min, max int) error {

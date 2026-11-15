@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+var (
+	ErrorNoPost    = errors.New("post not found")
+	ErrorNoComment = errors.New("comment not found")
+)
+
 type Repository struct {
 	posts []Post
 	mu    sync.RWMutex
@@ -58,19 +63,19 @@ func (list *Repository) GetPosts() []Post {
 func (list *Repository) GetPostId(targetId string) (Post, error) {
 	list.mu.Lock()
 	defer list.mu.Unlock()
-	for _, post := range list.posts {
+	for i, post := range list.posts {
 		if post.Id == targetId {
-			post.Views++
-			return post, nil
+			list.posts[i].Views++
+			return list.posts[i], nil
 		}
 	}
 	log.Print("Post not found")
-	return Post{}, errors.New("Post not found")
+	return Post{}, ErrorNoPost
 }
 
 func (list *Repository) GetPostCategory(targetCat string) []Post {
-	list.mu.Lock()
-	defer list.mu.Unlock()
+	list.mu.RLock()
+	defer list.mu.RUnlock()
 	res := make([]Post, 0)
 	for _, post := range list.posts {
 		if post.Category == targetCat {
@@ -97,4 +102,59 @@ func (list *Repository) GetPostsByUser(username string) []Post {
 		}
 	}
 	return posts
+}
+
+func (list *Repository) CreateComment(comment Comment, idPost string) (Post, error) {
+	list.mu.Lock()
+	defer list.mu.Unlock()
+	for i, p := range list.posts {
+		if p.Id == idPost {
+			list.posts[i].Comments = append(list.posts[i].Comments, comment)
+			return list.posts[i], nil
+		}
+	}
+	return Post{}, ErrorNoPost
+}
+
+func (list *Repository) DeleteComment(idComment, idPost string) (Post, error) {
+	list.mu.Lock()
+	defer list.mu.Unlock()
+	for i, p := range list.posts {
+		if p.Id == idPost {
+			for j, c := range p.Comments {
+				if c.Id == idComment {
+					list.posts[i].Comments = append(list.posts[i].Comments[:j], list.posts[i].Comments[j+1:]...)
+					return list.posts[i], nil
+				}
+			}
+			return Post{}, ErrorNoComment
+		}
+	}
+	return Post{}, ErrorNoPost
+}
+
+func (list *Repository) GetPost(idPost string) Post {
+	list.mu.RLock()
+	defer list.mu.RUnlock()
+	for _, post := range list.posts {
+		if post.Id == idPost {
+			return post
+		}
+	}
+	return Post{}
+}
+
+func (list *Repository) GetComment(idPost, idComment string) Comment {
+	list.mu.RLock()
+	defer list.mu.RUnlock()
+	for _, post := range list.posts {
+		if post.Id == idPost {
+			for _, c := range post.Comments {
+				if c.Id == idComment {
+					return c
+				}
+			}
+		}
+	}
+	return Comment{}
 }

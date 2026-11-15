@@ -39,6 +39,10 @@ func main() {
 	app.HandleFunc("POST /api/login", auth.Login)
 	authMiddlewear := auth.AuthMiddlewear(http.HandlerFunc(hand.CreatePost))
 	app.Handle("POST /api/posts", authMiddlewear)
+	createComment := http.HandlerFunc(hand.CreateComment)
+	app.Handle("POST /api/post/{postID}", auth.AuthMiddlewear(createComment))
+	deleteComment := http.HandlerFunc(hand.DeleteComment)
+	app.Handle("DELETE /api/post/{postID}/{commentID}", auth.AuthMiddlewear(deleteComment))
 	app.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "./static/html/index.html")
 	})

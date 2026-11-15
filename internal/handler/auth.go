@@ -60,7 +60,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		errorValidation(w, 422, "username", ErrorBadUsername.Error())
 		return
 	} else if errors.Is(err, ErrorBadPassword) {
-		errorValidation(w, 422, "password", ErrorBadUsername.Error())
+		errorValidation(w, 422, "password", ErrorBadPassword.Error())
 		return
 	}
 	u, err := h.users.Create(form.Username, form.Password)
