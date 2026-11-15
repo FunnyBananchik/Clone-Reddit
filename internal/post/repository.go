@@ -206,3 +206,15 @@ func UpdateScoreAndUpvotePercentage(votes []Vote) (int, int) {
 	}
 	return newScore, newPercentage
 }
+
+func (list *Repository) DeletePost(idPost string) error {
+	list.mu.Lock()
+	defer list.mu.Unlock()
+	for i, p := range list.posts {
+		if p.Id == idPost {
+			list.posts = append(list.posts[:i], list.posts[i+1:]...)
+			return nil
+		}
+	}
+	return ErrorNoPost
+}

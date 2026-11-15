@@ -28,6 +28,7 @@ type PostsInterface interface {
 	GetPost(string) post.Post
 	GetComment(string, string) post.Comment
 	UpdateVotes(string, string, int) (post.Post, error)
+	DeletePost(string) error
 }
 
 type UsersInterface interface {
@@ -307,6 +308,35 @@ func (h *PostHandler) UpdateVotes(w http.ResponseWriter, r *http.Request, mode i
 		return
 	}
 	writeJSON(w, 200, newPost)
+}
+
+func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
+	idPost := r.PathValue("postID")
+	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
+		errorValidation(w, 422, "postID", "bad postID")
+		return
+	}
+	u, ok := r.Context().Value(UserContextKey).(user.User)
+	if !ok {
+		errorJSON(w, 401, "user unauthorized")
+		return
+	}
+	targetPost := h.posts.GetPost(idPost)
+	targetUser := post.User{Id: u.Id, Name: u.Username, Admin: u.Admin}
+	if targetPost.Id == "" {
+		errorJSON(w, 404, post.ErrorNoPost.Error())
+		return
+	}
+	if !PermissionsOnDeletePost(targetPost, targetUser) {
+		errorJSON(w, 401, "no permission")
+		return
+	}
+	err := h.posts.DeletePost(idPost)
+	if err != nil {
+		errorJSON(w, 400, "bad request")
+		return
+	}
+	writeJSON(w, 200, map[string]string{"message": "success"})
 }
 
 func CheckValid(pattern, param, nameParam string, min, max int) error {
