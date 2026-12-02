@@ -26,4 +26,4 @@ jobs:
         
         sudo systemctl restart redditclone
         sleep 2
-        sudo systemctl status redditclone --no-pager
+        sudo systemctl is-active redditclone
