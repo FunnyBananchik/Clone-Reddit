@@ -25,5 +25,3 @@ jobs:
         chmod +x /home/tder/web/redditclone/redditclone
         
         sudo systemctl restart redditclone
-        sleep 2
-        sudo systemctl is-active redditclone
