@@ -1,27 +1,25 @@
-name: Go CI
+name: Go CI/CD (Self-Hosted)
 
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build-and-deploy:
+    runs-on: self-hosted 
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: '1.27'
-
-    - name: Install dependencies
-      run: go mod tidy
-
     - name: Build
       run: go build -v ./cmd/redditclone
+
+    - name: Restart Service
+      run: |
+        cp ./redditclone /home/tder/web/redditclone
+        chmod +x /home/tder/web/redditclone
+        pkill -f redditclone || true
+        cd /home/tder/web/
+        JWT_SECRET=supersecretkey nohup ./redditclone > app.log 2>&1 &
