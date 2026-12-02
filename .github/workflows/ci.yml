@@ -18,8 +18,14 @@ jobs:
 
     - name: Restart Service
       run: |
+        pkill -f redditclone || true
+        sleep 1 
+        
         cp ./redditclone /home/tder/web/redditclone
         chmod +x /home/tder/web/redditclone
-        pkill -f redditclone || true
+        
         cd /home/tder/web/
         JWT_SECRET=supersecretkey nohup ./redditclone > app.log 2>&1 &
+        
+        sleep 1
+        exit 0
