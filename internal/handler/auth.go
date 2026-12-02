@@ -44,7 +44,6 @@ var (
 )
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	var form *LoginForm
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := decoder.Decode(&form); err != nil || form == nil {
@@ -93,7 +92,6 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	var form *LoginForm
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := decoder.Decode(&form); err != nil || form == nil {

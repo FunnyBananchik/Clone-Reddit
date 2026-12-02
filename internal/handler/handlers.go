@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"redditclone/internal/post"
@@ -29,6 +29,7 @@ type PostsInterface interface {
 	GetComment(string, string) post.Comment
 	UpdateVotes(string, string, int) (post.Post, error)
 	DeletePost(string) error
+	Count() int
 }
 
 type UsersInterface interface {
@@ -36,12 +37,13 @@ type UsersInterface interface {
 }
 
 type PostHandler struct {
-	posts PostsInterface
-	users UsersInterface
+	posts  PostsInterface
+	users  UsersInterface
+	logger *slog.Logger
 }
 
-func NewPostHandler(posts PostsInterface, users UsersInterface) *PostHandler {
-	return &PostHandler{posts: posts, users: users}
+func NewPostHandler(posts PostsInterface, users UsersInterface, logger *slog.Logger) *PostHandler {
+	return &PostHandler{posts: posts, users: users, logger: logger}
 }
 
 type PostRequest struct {
@@ -57,50 +59,47 @@ type CommentRequest struct {
 }
 
 func (h *PostHandler) GetPosts(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	res := h.posts.GetPosts()
 	sort.Slice(res, func(i, j int) bool {
 		return res[i].Score > res[j].Score
 	})
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(res); err != nil {
-		log.Printf("error encode posts: %v\n", err)
+		LogEvents(h.logger, "error", "error encode posts")
 	}
+	LogEvents(h.logger, "error", "TEST ERROR: Simulated failure in GetPosts")
 }
 
 func (h *PostHandler) GetPostId(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	id := r.PathValue("postID")
 	w.Header().Set("Content-Type", "application/json")
 	targetPost, err := h.posts.GetPostId(id)
 	if err != nil {
 		w.WriteHeader(404)
 		textError := fmt.Sprintf("post with id %q not found", id)
-		log.Printf("error: %s\n", textError)
+		LogEvents(h.logger, "error", textError)
 		if err := json.NewEncoder(w).Encode(map[string]string{"error": textError}); err != nil {
-			log.Printf("error encode posts: %v\n", err)
+			LogEvents(h.logger, "error", "error encode posts")
 		}
 		return
 	}
 	w.WriteHeader(200)
 	if err := json.NewEncoder(w).Encode(targetPost); err != nil {
-		log.Printf("error encode posts: %v\n", err)
+		LogEvents(h.logger, "error", "error encode posts")
 	}
 }
 
 func (h *PostHandler) GetPostCategory(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	category := r.PathValue("category")
 	w.Header().Set("Content-Type", "application/json")
 	targetPosts := h.posts.GetPostCategory(category)
 	w.WriteHeader(200)
 	if err := json.NewEncoder(w).Encode(targetPosts); err != nil {
-		log.Printf("error encode posts: %v\n", err)
+		LogEvents(h.logger, "error", "error encode posts")
 	}
 }
 
 func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	u, ok := r.Context().Value(UserContextKey).(user.User)
 	if !ok {
 		errorJSON(w, 401, "user unauthorized")
@@ -169,7 +168,6 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) GetPostsByUser(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	username := r.PathValue("username")
 	if validUsername, _ := regexp.MatchString(`^[A-Za-z0-9_-]{1,32}$`, username); !validUsername {
 		errorValidation(w, 422, "username", "bad username")
@@ -189,7 +187,6 @@ func (h *PostHandler) GetPostsByUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	idPost := r.PathValue("postID")
 	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
 		errorValidation(w, 422, "postID", "bad postID")
@@ -233,7 +230,6 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	idPost := r.PathValue("postID")
 	idComment := r.PathValue("commentID")
 	if err := CheckValid(`^[a-zA-Z0-9_-]+$`, idPost, "postID", 1, 32); err != nil {
@@ -273,17 +269,14 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) Upvote(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	h.UpdateVotes(w, r, 1)
 }
 
 func (h *PostHandler) Unvote(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	h.UpdateVotes(w, r, 0)
 }
 
 func (h *PostHandler) Downvote(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Method: %s, Path: %s \n", r.Method, r.URL.Path)
 	h.UpdateVotes(w, r, -1)
 }
 

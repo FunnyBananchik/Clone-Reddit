@@ -1,0 +1,23 @@
+# Бинарники
+redditclone
+*.exe
+
+# Логи
+*.log
+app.log
+app-logs/
+
+#Архивы
+*.tar.gz
+
+# Секреты и окружение
+.env
+
+# Локальные данные Grafana/Victoria 
+victoria-metrics-data/
+victoria-logs-data/
+grafana-data/
+
+# Настройки IDE
+.vscode/
+.idea/

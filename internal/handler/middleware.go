@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -35,5 +36,12 @@ func (h *AuthHandler) AuthMiddlewear(next http.Handler) http.Handler {
 		}
 		ctx := context.WithValue(r.Context(), UserContextKey, claims.User)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func SentriMiddlewear(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer sentry.Recover()
+		next.ServeHTTP(w, r)
 	})
 }

@@ -2,7 +2,7 @@ package post
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -15,9 +15,10 @@ var (
 type Repository struct {
 	posts []Post
 	mu    sync.RWMutex
+	l     *slog.Logger
 }
 
-func NewRepository() *Repository {
+func NewRepository(logger *slog.Logger) *Repository {
 	posts := []Post{
 		{
 			Id:               "507f1f77bcf86cd799439014",
@@ -48,16 +49,23 @@ func NewRepository() *Repository {
 			UpvotePercentage: 100,
 		},
 	}
-	return &Repository{posts: posts}
+	return &Repository{posts: posts, l: logger}
 }
-
 func (list *Repository) GetPosts() []Post {
-	list.mu.RLock()
-	defer list.mu.RUnlock()
 	if list == nil {
 		return []Post{}
 	}
-	return list.posts
+	list.mu.RLock()
+	defer list.mu.RUnlock()
+	res := make([]Post, len(list.posts))
+	copy(res, list.posts)
+	return res
+}
+
+func (list *Repository) Count() int {
+	list.mu.RLock()
+	defer list.mu.RUnlock()
+	return len(list.posts)
 }
 
 func (list *Repository) GetPostId(targetId string) (Post, error) {
@@ -69,7 +77,6 @@ func (list *Repository) GetPostId(targetId string) (Post, error) {
 			return list.posts[i], nil
 		}
 	}
-	log.Print("Post not found")
 	return Post{}, ErrorNoPost
 }
 
